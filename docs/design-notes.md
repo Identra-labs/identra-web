@@ -136,3 +136,9 @@ Stellar
 The memorable element is one evidence chain per revealed claim. Show the supplied sibling hashes in order, the recomputed root and the root read from Stellar. A failed proof identifies the first comparison that can establish a mismatch. Individual siblings carry no independent expected hash, so the display cannot identify which earlier input was altered. Any diagnostic calculation must stay outside the acceptance decision.
 
 I replaced the initial idea of equal summary cards with a single verdict and ordered evidence rails. Cards made private inputs, network facts and acceptance look equivalent. I also removed the proposed number labels from the three pages. The diagram uses labeled connections because the route of the fingerprint, presentation and record matters more than the order of the headings. Animate only the verdict appearing, and honor reduced motion.
+
+### Screenshot review
+
+The first review showed that expanded proof rows pushed the root comparison down at 360px. The final layout shows both roots immediately and lets each claim expand its ordered proof steps. On desktop the input stays available while reviewing a long result. I removed the tinted fill from the diagram nodes so the connectors carry the visual weight.
+
+The 15 captures use the public recorded demo for acceptance, the same presentation with one claim changed for rejection, and a simulated Unknown contract response for the unknown state. The local OFL font subset is 23,480 bytes.
