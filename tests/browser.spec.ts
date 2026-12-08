@@ -15,6 +15,7 @@ test('verifies the demo through simulated RPC and builds a disclosure at 320px',
     const name = transaction?.includes(Buffer.from('get_credential')) ? 'get_credential' : 'status'
     calls.push(method === 'getNetwork' ? method : name)
     const result = method === 'getNetwork' ? observed.network : {
+      latestLedger: 6144643,
       results: [{ xdr: name === 'status' ? observed.status : observed.credential, auth: [] }],
     }
     await route.fulfill({ json: { jsonrpc: '2.0', id, result } })
@@ -24,6 +25,9 @@ test('verifies the demo through simulated RPC and builds a disclosure at 320px',
   await expect(page.getByRole('heading', { name: 'Accepted', exact: true })).toBeVisible()
   await expect(page.getByText(/Valid proof/)).toHaveCount(2)
   expect(calls).toEqual(['getNetwork', 'status', 'get_credential'])
+  await page.getByRole('button', { name: 'Clear presentation' }).click()
+  await expect(page.getByLabel('Presentation JSON')).toBeFocused()
+  await expect(page.getByLabel('Presentation JSON')).toBeEmpty()
   await page.getByRole('link', { name: 'Build presentation' }).click()
   await page.getByLabel('Claims JSON', { exact: true }).fill(JSON.stringify(claims.claims))
   await page.getByRole('button', { name: 'Read claims' }).click()
@@ -33,7 +37,30 @@ test('verifies the demo through simulated RPC and builds a disclosure at 320px',
   const output = page.getByLabel('Generated presentation JSON')
   await expect(output).toBeVisible()
   expect(JSON.parse(await output.inputValue()).revealed_claims).toEqual({ country: 'FAKE-NG-ONLY' })
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('link', { name: 'Download presentation' }).click()
+  expect((await downloadPromise).suggestedFilename()).toBe('identra-presentation.json')
+  await page.getByRole('button', { name: 'Clear claims' }).click()
+  await expect(page.getByLabel('Claims JSON', { exact: true })).toBeFocused()
+  await expect(output).toHaveCount(0)
   expect(calls).toHaveLength(3)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
   expect(errors).toEqual([])
+})
+
+test('uses keyboard navigation and the two-column verifier at desktop width', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('./')
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('main')).toBeFocused()
+  const input = await page.getByLabel('Presentation JSON').boundingBox()
+  const results = await page.getByRole('region', { name: 'Verification results' }).boundingBox()
+  expect(input!.x + input!.width).toBeLessThan(results!.x)
+  const explainer = page.getByRole('link', { name: 'How it works' })
+  await explainer.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'How it works' })).toBeVisible()
+  await expect(page.getByText(/Anyone with a copy can replay it/)).toBeVisible()
 })

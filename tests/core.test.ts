@@ -80,3 +80,31 @@ describe('testnet lookup', () => {
     expect(result).toMatchObject({ accepted: false, detail: 'Unavailable', status: 'Unknown' })
   })
 })
+
+describe('simulation consistency', () => {
+  it.each([
+    { ledgers: [100, 101, 101, 101], accepted: true },
+    { ledgers: [100, 101, 101, 102], accepted: false },
+  ])('retries a ledger mismatch and accepts only consistent results ($accepted)', async ({ ledgers, accepted }) => {
+    vi.stubEnv('VITE_NETWORK', 'testnet')
+    vi.stubEnv('VITE_CREDENTIAL_REGISTRY', 'CDUPEKKPSMHQEOHX4E3IICUN4ITF7RRRCLOCTZFYD7WMYXNONHPQ5EKB')
+    let index = 0
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, request: RequestInit) => {
+      const { method } = JSON.parse(String(request.body))
+      const result = method === 'getNetwork' ? observed.network : {
+        latestLedger: ledgers[index],
+        results: [{ xdr: index++ % 2 === 0 ? observed.status : observed.credential, auth: [] }],
+      }
+      return Response.json({ jsonrpc: '2.0', id: 1, result })
+    }))
+    try {
+      const result = await verifyPresentation(presentation())
+      expect(result.accepted).toBe(accepted)
+      expect(result.status).toBe(accepted ? 'Valid' : 'Unknown')
+      expect(index).toBe(4)
+    } finally {
+      vi.unstubAllGlobals()
+      vi.unstubAllEnvs()
+    }
+  })
+})
