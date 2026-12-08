@@ -6,7 +6,7 @@ Use SHA-256 through Web Crypto. Length-prefix fields with 32-bit big-endian byte
 
 ## Read-only simulation
 
-Check the RPC network passphrase, then simulate the registry's `status` and `get_credential` methods. Encode an unsigned transaction envelope with an all-zero public source and no authorization or signatures. Simulation evaluates the invocation without submitting it. The credential registry supplies status, issuer, subject, expiry and root. The identity registry has no additional read for these fields. [Stellar simulation](https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/simulateTransaction) · [Stellar transaction XDR](https://github.com/stellar/stellar-xdr/blob/curr/Stellar-transaction.x) · [Testnet deployments](https://github.com/identra-labs/Identra/blob/main/docs/DEPLOYMENTS.md)
+Check the RPC network passphrase, then simulate the registry's `status` and `get_credential` methods. Encode an unsigned transaction envelope with an all-zero public source and no authorization or signatures. Simulation evaluates the invocation without submitting it. Require both reads to report the same ledger. Retry once within the original deadline when a ledger closes between reads. The credential registry supplies status, issuer, subject, expiry and root. The identity registry has no additional read for these fields. [Stellar simulation](https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/simulateTransaction) · [Stellar transaction XDR](https://github.com/stellar/stellar-xdr/blob/curr/Stellar-transaction.x) · [Testnet deployments](https://github.com/identra-labs/Identra/blob/main/docs/DEPLOYMENTS.md)
 
 ## Browser data
 

@@ -32,7 +32,8 @@ async function rpc(method: string, params: object, signal: AbortSignal) {
     body += decoder.decode(value, { stream: true })
   }
   const message = JSON.parse(body + decoder.decode())
-  if (message.jsonrpc !== '2.0' || message.id !== 1 || !message.result || message.error) {
+  if (message?.jsonrpc !== '2.0' || message.id !== 1 ||
+      !message.result || typeof message.result !== 'object' || Array.isArray(message.result) || message.error) {
     throw new Error('The testnet RPC returned an invalid response.')
   }
   return message.result
@@ -46,15 +47,25 @@ export async function readCredential(id: number): Promise<ChainRead> {
   if (network.passphrase !== passphrase) throw new Error('The endpoint did not identify itself as Stellar Testnet.')
   async function simulate(method: 'status' | 'get_credential') {
     const result = await rpc('simulateTransaction', { transaction: envelope(contract, method, id) }, signal)
-    if (result.error || result.restorePreamble || result.results?.length !== 1 ||
-        typeof result.results[0]?.xdr !== 'string' || result.results[0]?.auth?.length) {
+    if (result.restorePreamble) throw new Error('The credential data is archived on testnet.')
+    const invocation = Array.isArray(result.results) && result.results.length === 1 ? result.results[0] : null
+    if (result.error || !Number.isSafeInteger(result.latestLedger) || result.latestLedger < 1 ||
+        typeof invocation?.xdr !== 'string' ||
+        (invocation.auth != null && (!Array.isArray(invocation.auth) || invocation.auth.length !== 0))) {
       throw new Error('The credential could not be read through testnet simulation.')
     }
-    return result.results[0].xdr as string
+    return { xdr: invocation.xdr as string, ledger: result.latestLedger as number }
   }
-  const status = decodeStatus(await simulate('status'))
-  const credential = status === 'Unknown' ? null : decodeCredential(await simulate('get_credential'), id)
-  return { status: credential?.revoked ? 'Revoked' : status, credential }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const statusRead = await simulate('status')
+    const status = decodeStatus(statusRead.xdr)
+    if (status === 'Unknown') return { status, credential: null, detail: 'No credential was found for this ID.' }
+    const recordRead = await simulate('get_credential')
+    if (statusRead.ledger !== recordRead.ledger) continue
+    const credential = decodeCredential(recordRead.xdr, id)
+    return { status: credential.revoked ? 'Revoked' : status, credential }
+  }
+  throw new Error('Testnet advanced during both lookup attempts. Verify the presentation again.')
 }
 
 export async function verifyPresentation(presentation: Presentation, read = readCredential) {
@@ -67,7 +78,8 @@ export async function verifyPresentation(presentation: Presentation, read = read
       credential: null,
       detail: error instanceof Error && error.name === 'TimeoutError'
         ? 'The testnet request timed out.'
-        : error instanceof Error ? error.message : 'The credential lookup failed.',
+        : error instanceof TypeError ? 'Could not connect to Stellar Testnet. Verify again when the connection is available.'
+          : error instanceof Error ? error.message : 'The credential lookup failed.',
     }
   }
   const root = chain.credential?.root
