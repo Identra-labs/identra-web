@@ -78,3 +78,9 @@ The verdict reads like a small record. The matching claims and credential status
 ## Plan critique
 
 I removed the original idea of three matching result tiles. They made each fact look interchangeable, and their outlines would have competed with the form. Two ruled rows and one larger verdict express how the facts relate. I also replaced a colored hero panel with a plain heading so the verdict owns the strongest visual emphasis. Existing interactive labels with explicit test expectations will retain their wording. Supporting text can explain what each action does.
+
+## Screenshot review
+
+I reviewed all three pages at 360, 768 and 1280 pixels, plus Verify in dark mode. The input took up too much of the first mobile screen, so I shortened its default height while keeping vertical resize. On desktop, the replay warning sat below both columns, far from the verdict. I moved it into the results. I removed the decorative bottom rule from the verdict and kept the rule that separates it from the two facts.
+
+The captured verdict uses the recorded public testnet demo response. The builder uses the published demo claims.

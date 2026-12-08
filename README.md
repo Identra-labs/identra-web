@@ -2,6 +2,10 @@
 
 Verify Identra credentials and selectively disclosed claims in your browser. Read-only, testnet only, no wallet needed. Pre-alpha.
 
+![Verify page showing two matching claims, Valid credential status and an Accepted verdict](docs/images/verify-1280.png)
+
+The screenshot shows the published testnet demo.
+
 ## Quickstart
 
 Use Node.js 24.22.3 and npm 11.19.1. From the repository root:
