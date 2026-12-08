@@ -11,3 +11,9 @@ Check the RPC network passphrase, then simulate the registry's `status` and `get
 ## Browser data
 
 The builder holds claims in memory and has no network operations. The verifier connects only to the published Stellar Testnet RPC and sends the credential ID to look it up. Keep the public registry address in build configuration.
+
+## Local typography and evidence
+
+The content policy adds only `font-src 'self'` for the self-hosted Manrope Latin subset. The original font and OFL license are from the pinned upstream revision. [Font source](https://github.com/google/fonts/tree/b31870aff700ab7a1d74fa0c6887d95beb9e0037/ofl/manrope)
+
+The evidence display recomputes a root for explanation only. Acceptance still comes from the existing verifier. A mismatch can be located at the root comparison, where a registered reference exists. The intermediate proof steps have no independently registered reference.

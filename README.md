@@ -17,7 +17,7 @@ npm run build
 npm exec -- vite preview --host localhost --port 4173 --strictPort
 ```
 
-Open http://localhost:4173/identra-web/ and select **Load demo** to verify the published Identra demo against Stellar Testnet. In **Build presentation**, enter a credential ID and paste an array of the original claims with string `key`, `value` and lowercase 32-byte hex `salt` fields. Select the claims to reveal, then copy the generated JSON.
+Open http://localhost:4173/identra-web/ and select **Try the demo** to verify the published Identra demo against Stellar Testnet. In **Build presentation**, enter a credential ID and paste an array of the original claims with string `key`, `value` and lowercase 32-byte hex `salt` fields. Select the claims to reveal, then copy the generated JSON.
 
 ## Checks
 
