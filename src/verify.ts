@@ -5,7 +5,12 @@ import { contractKey, decodeCredential, decodeStatus, envelope, type Credential 
 export const rpcUrl = 'https://soroban-testnet.stellar.org'
 const passphrase = 'Test SDF Network ; September 2015'
 export type Status = 'Valid' | 'Expired' | 'Revoked' | 'Unknown'
-export type ChainRead = { status: Status; credential: Credential | null; detail?: string }
+export type ChainRead = {
+  status: Status
+  credential: Credential | null
+  detail?: string
+  observation?: { ledger: number; observedAt: string }
+}
 
 async function rpc(method: string, params: object, signal: AbortSignal) {
   const response = await fetch(rpcUrl, {
@@ -54,16 +59,22 @@ export async function readCredential(id: number): Promise<ChainRead> {
         (invocation.auth != null && (!Array.isArray(invocation.auth) || invocation.auth.length !== 0))) {
       throw new Error('The credential could not be read through testnet simulation.')
     }
-    return { xdr: invocation.xdr as string, ledger: result.latestLedger as number }
+    return { xdr: invocation.xdr as string, ledger: result.latestLedger as number, observedAt: new Date().toISOString() }
   }
   for (let attempt = 0; attempt < 2; attempt++) {
     const statusRead = await simulate('status')
     const status = decodeStatus(statusRead.xdr)
-    if (status === 'Unknown') return { status, credential: null, detail: 'No credential was found for this ID.' }
+    if (status === 'Unknown') return {
+      status, credential: null, detail: 'No credential was found for this ID.',
+      observation: { ledger: statusRead.ledger, observedAt: statusRead.observedAt },
+    }
     const recordRead = await simulate('get_credential')
     if (statusRead.ledger !== recordRead.ledger) continue
     const credential = decodeCredential(recordRead.xdr, id)
-    return { status: credential.revoked ? 'Revoked' : status, credential }
+    return {
+      status: credential.revoked ? 'Revoked' : status, credential,
+      observation: { ledger: recordRead.ledger, observedAt: recordRead.observedAt },
+    }
   }
   throw new Error('Testnet advanced during both lookup attempts. Verify the presentation again.')
 }

@@ -124,6 +124,11 @@ function Verify() {
             </div>
             <div><dt>Credential status</dt><dd>{result.status}</dd></div>
           </dl>
+          {result.observation && <p className="note">
+            Stellar ledger <strong>{result.observation.ledger}</strong>. Read at{' '}
+            <time dateTime={result.observation.observedAt}>{expiryFormatter.format(new Date(result.observation.observedAt))} UTC</time>.
+            The reported status can be stale.
+          </p>}
           {result.detail && <div className="error"><p>{result.detail}</p><p>Check the presentation ID or try again.</p></div>}
           <p className="note">Anyone with a copy can replay it. Check the presenter’s identity separately.</p>
           <h3>Claims shown</h3>

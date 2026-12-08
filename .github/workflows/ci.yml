@@ -17,6 +17,7 @@ jobs:
       - run: npm ci
       - run: cp .env.example .env.local
       - run: npm run build
-      - run: npm test
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run coverage
       - run: npm exec -- playwright install --with-deps chromium
       - run: npm run smoke
