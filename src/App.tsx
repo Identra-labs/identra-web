@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import demo from './demo.json'
 import { buildPresentation } from './merkle'
-import { maxInput, parseClaims, parsePresentation, validId, type Claim } from './schema'
+import { maxInput, parseClaims, parsePresentation, validId, type Claim, type Presentation } from './schema'
 import { verifyPresentation } from './verify'
+import { CopyButton, evidenceRoots, TechnicalValue, VerdictIcon } from './Evidence'
 
 const identityLimit = 'This check does not prove the presenter is the person the credential describes.'
 const labels = { verify: 'Verify', build: 'Build presentation', how: 'How it works' }
@@ -39,13 +40,21 @@ function Verify() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState<Awaited<ReturnType<typeof verifyPresentation>>>()
+  const [evidence, setEvidence] = useState<{ presentation: Presentation; roots: Record<string, string> }>()
+  const state = result?.accepted ? 'accepted' : result && result.status !== 'Unknown' ? 'rejected' : 'unknown'
+  const verdict = result?.accepted ? 'Accepted' : state === 'rejected' ? 'Rejected' : result ? 'Unknown' : busy ? 'Checking' : 'Awaiting presentation'
 
   async function verify(json: string) {
     setBusy(true)
     setError('')
     setResult(undefined)
+    setEvidence(undefined)
     try {
-      setResult(await verifyPresentation(parsePresentation(json)))
+      const presentation = parsePresentation(json)
+      const checked = await verifyPresentation(presentation)
+      setResult(checked)
+      const roots = await evidenceRoots(presentation).catch(() => ({}))
+      setEvidence({ presentation, roots })
     } catch (cause) {
       setError(message(cause))
     } finally {
@@ -61,7 +70,7 @@ function Verify() {
 
   return <>
     <div className="intro">
-      <h1>Verify a presentation</h1>
+      <h1>Check a credential</h1>
       <p>Check whether the claims match the credential and whether it is still valid on Stellar Testnet.</p>
     </div>
     <div className="verify-grid">
@@ -69,7 +78,7 @@ function Verify() {
         <label htmlFor="presentation">Presentation JSON</label>
         <textarea ref={inputRef} id="presentation" spellCheck={false} autoComplete="off" value={input} rows={9} maxLength={maxInput} disabled={busy}
           onChange={event => { setInput(event.target.value); setResult(undefined); setError('') }} />
-        <label htmlFor="upload">Or upload a JSON file</label>
+        <label htmlFor="upload">Choose a presentation file</label>
         <input id="upload" type="file" accept=".json,application/json" disabled={busy} onChange={async event => {
           const element = event.currentTarget
           const file = element.files?.[0]
@@ -88,8 +97,8 @@ function Verify() {
           }
         }} />
         <div className="actions">
-          <button disabled={busy || !input.trim()}>Verify presentation</button>
-          <button type="button" className="secondary" disabled={busy} onClick={loadDemo}>Load demo</button>
+          <button disabled={busy || !input.trim()}>Check credential</button>
+          <button type="button" className={input ? "secondary" : undefined} disabled={busy} onClick={loadDemo}>Try the demo</button>
           {input && <button type="button" className="quiet" disabled={busy} onClick={() => {
             setInput('')
             setResult(undefined)
@@ -99,10 +108,14 @@ function Verify() {
         </div>
       </form>
       <section className="panel" aria-label="Verification results" aria-live="polite" aria-atomic="true">
-        <h2 className="results-heading">Verification results</h2>
+        <div className={'decision ' + state + (result ? ' resolved' : '')}>
+          <h2 className="results-heading">Verification results</h2>
+          <div className="verdict-line"><VerdictIcon state={state} /><h3 className="verdict">{verdict}</h3></div>
+          <p>{identityLimit}</p>
+        </div>
         {busy && <p>Checking the presentation…</p>}
         {error && <div className="error"><p>{error}</p><p>Check the JSON or choose another presentation file.</p></div>}
-        {!error && !busy && !result && <p>Paste or upload a presentation to check it. Load the demo to try an example.</p>}
+        {!error && !busy && !result && <p>Paste or upload a presentation, or try the demo to see how the claims are checked.</p>}
         {result && <>
           <dl className="result-facts">
             <div>
@@ -111,28 +124,49 @@ function Verify() {
             </div>
             <div><dt>Credential status</dt><dd>{result.status}</dd></div>
           </dl>
-          <div className="decision">
-            <p>Overall verdict</p>
-            <h3 className="verdict">{result.accepted ? 'Accepted' : 'Not accepted'}</h3>
-            <p>{identityLimit}</p>
-          </div>
-          {result.detail && <p className="error">{result.detail}</p>}
+          {result.detail && <div className="error"><p>{result.detail}</p><p>Check the presentation ID or try again.</p></div>}
           <p className="note">Anyone with a copy can replay it. Check the presenter’s identity separately.</p>
           <h3>Claims shown</h3>
-          {result.claims.length === 0 && <p>No claims were shared in this presentation.</p>}
-          <ul className="proof-list">{result.claims.map(claim => <li key={claim.key}>
-            <strong>{claim.key}</strong>
-            <span>{claim.value}</span>
-            <span className={claim.valid === true ? 'proof-ok' : 'proof-other'}>
-              {claim.valid === null ? 'Proof unavailable' : claim.valid ? 'Valid proof' : 'Invalid proof'}
-            </span>
-          </li>)}</ul>
+          {result.claims.length === 0 && <p>No claims were shared. Ask for a presentation with at least one claim.</p>}
+          <ul className="proof-list">{result.claims.map(claim => {
+            const root = evidence?.roots[claim.key]
+            const registered = result.credential?.root
+            const declared = evidence?.presentation.claims_root
+            return <li key={claim.key}>
+              <strong>{claim.key}</strong>
+              <span>{claim.value}</span>
+              <span className={claim.valid === true ? 'proof-ok' : 'proof-other'}>
+                {claim.valid === null ? 'Match unavailable' : claim.valid ? 'Claim matches' : 'Claim did not match'}
+              </span>
+              <ol className="evidence-chain">
+                {evidence && <li>
+                  <details className="proof-steps">
+                    <summary>Proof steps ({evidence.presentation.proofs[claim.key].length})</summary>
+                    <ol>
+                      {evidence.presentation.proofs[claim.key].map(({ sibling, is_left }, index) => <li key={index}>
+                        <span>Add hash on the {is_left ? 'left' : 'right'}</span>
+                        <TechnicalValue label={'step ' + (index + 1) + ' hash'} value={sibling} />
+                      </li>)}
+                    </ol>
+                  </details>
+                </li>}
+                <li><span>Computed root</span>{root ? <TechnicalValue label="computed root" value={root} /> : <span>Unavailable</span>}</li>
+                <li className={registered && root ? root === registered ? 'match' : 'break' : undefined}>
+                  <span>Registered root{registered && root ? root === registered ? ' — roots match' : ' — roots differ' : ''}</span>
+                  {registered ? <TechnicalValue label="registered root" value={registered} /> : <span>Unavailable</span>}
+                </li>
+                {declared && registered && declared !== registered && <li className="break">
+                  <span>Presentation root differs from Stellar</span>
+                  <TechnicalValue label="presentation root" value={declared} />
+                </li>}
+              </ol>
+            </li>
+          })}</ul>
           {result.credential && <>
             <h3>Credential record</h3>
             <dl className="record">
-              <dt>Registered fingerprint</dt><dd>{result.credential.root}</dd>
-              <dt>Issuer</dt><dd>{result.credential.issuer}</dd>
-              <dt>Subject</dt><dd>{result.credential.subject}</dd>
+              <dt>Issuer</dt><dd><TechnicalValue label="issuer address" value={result.credential.issuer} /></dd>
+              <dt>Subject</dt><dd><TechnicalValue label="subject address" value={result.credential.subject} /></dd>
               <dt>Expiry</dt><dd>{expiryLabel(result.credential.expiry)}</dd>
             </dl>
           </>}
@@ -149,6 +183,18 @@ function Build() {
   const [claims, setClaims] = useState<Claim[]>([])
   const [selected, setSelected] = useState(new Set<string>())
   const [output, setOutput] = useState('')
+  const [draft, setDraft] = useState('')
+  useEffect(() => {
+    let active = true
+    const credentialId = Number(id)
+    setDraft('')
+    if (claims.length && selected.size && /^[1-9][0-9]*$/.test(id) && validId(credentialId)) {
+      void buildPresentation(credentialId, claims, selected).then(presentation => {
+        if (active) setDraft(JSON.stringify(presentation, null, 2))
+      }).catch(() => undefined)
+    }
+    return () => { active = false }
+  }, [claims, selected, id])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -187,74 +233,107 @@ function Build() {
       <h1>Share selected claims</h1>
       <p>Paste the original claims, then choose what to share. Nothing leaves your browser while you build a presentation, and the app stores nothing.</p>
     </div>
-    <form onSubmit={readClaims}>
-      <label htmlFor="claims">Claims JSON</label>
-      <p id="claim-format" className="help">Use the original JSON array with each claim’s key, value and salt. Keep the salt exactly as issued.</p>
-      <textarea ref={inputRef} id="claims" spellCheck={false} autoComplete="off" aria-describedby="claim-format" rows={9} maxLength={maxInput} value={input} disabled={busy}
-        onChange={event => {
-          setInput(event.target.value)
-          setClaims([])
-          setSelected(new Set())
-          setOutput('')
-          setError('')
-        }} />
-      <div className="actions">
-        <button disabled={busy || !input.trim()}>Read claims</button>
-        {input && <button type="button" className="quiet" disabled={busy} onClick={() => {
-          setInput('')
-          setId('')
-          setClaims([])
-          setSelected(new Set())
-          setOutput('')
-          setError('')
-          inputRef.current?.focus()
-        }}>Clear claims</button>}
+    <div className="build-grid">
+      <div>
+        <form onSubmit={readClaims}>
+          <label htmlFor="claims">Claims JSON</label>
+          <p id="claim-format" className="help">Use the original JSON array with each claim’s key, value and salt. Keep the salt exactly as issued.</p>
+          <textarea ref={inputRef} id="claims" spellCheck={false} autoComplete="off" aria-describedby="claim-format" rows={9} maxLength={maxInput} value={input} disabled={busy}
+            onChange={event => {
+              setInput(event.target.value)
+              setClaims([])
+              setSelected(new Set())
+              setOutput('')
+              setError('')
+            }} />
+          <div className="actions">
+            <button disabled={busy || !input.trim()}>Read claims</button>
+            {input && <button type="button" className="quiet" disabled={busy} onClick={() => {
+              setInput('')
+              setId('')
+              setClaims([])
+              setSelected(new Set())
+              setOutput('')
+              setError('')
+              inputRef.current?.focus()
+            }}>Clear claims</button>}
+          </div>
+        </form>
+        {claims.length > 0 && <form onSubmit={event => { event.preventDefault(); void generate() }}>
+          <label htmlFor="credential">Credential ID</label>
+          <input id="credential" inputMode="numeric" maxLength={16} value={id} disabled={busy}
+            onChange={event => { setId(event.target.value); setOutput('') }} />
+          <fieldset disabled={busy}>
+            <legend>Claims to reveal</legend>
+            {claims.map(({ key, value }) => <label className="check" key={key}>
+              <input type="checkbox" checked={selected.has(key)} onChange={event => {
+                const next = new Set(selected)
+                if (event.target.checked) next.add(key)
+                else next.delete(key)
+                setSelected(next)
+                setOutput('')
+              }} />
+              <span><strong>{key}</strong><span>{value}</span></span>
+            </label>)}
+          </fieldset>
+          <button disabled={busy || !selected.size}>Create presentation</button>
+          <p className="help">{selected.size} of {claims.length} claims selected</p>
+        </form>}
       </div>
-    </form>
-    {claims.length > 0 && <form onSubmit={event => { event.preventDefault(); void generate() }}>
-      <label htmlFor="credential">Credential ID</label>
-      <input id="credential" inputMode="numeric" maxLength={16} value={id} disabled={busy}
-        onChange={event => { setId(event.target.value); setOutput('') }} />
-      <fieldset disabled={busy}>
-        <legend>Claims to reveal</legend>
-        {claims.map(({ key, value }) => <label className="check" key={key}>
-          <input type="checkbox" checked={selected.has(key)} onChange={event => {
-            const next = new Set(selected)
-            if (event.target.checked) next.add(key)
-            else next.delete(key)
-            setSelected(next)
-            setOutput('')
-          }} />
-          <span><strong>{key}</strong><span>{value}</span></span>
-        </label>)}
-      </fieldset>
-      <button disabled={busy || !selected.size}>Generate presentation</button>
-      <p className="help">{selected.size} of {claims.length} claims selected</p>
-    </form>}
-    <div aria-live="polite">
-      {busy && <p>Building presentation…</p>}
-      {error && <div className="error"><p>{error}</p><p>Check the original claims and credential ID, then try again.</p></div>}
-      {output && <p>Your presentation is ready to copy or download.</p>}
+      <section className="preview" aria-label="Presentation preview">
+        <h2>Presentation preview</h2>
+        {claims.length === 0 && <p>Read the original claims to see what you can share.</p>}
+        {claims.length > 0 && <>
+          <p>{selected.size} shared. {claims.length - selected.size} private.</p>
+          {claims.length > selected.size && <div className="redactions" aria-hidden="true">
+            {Array.from({ length: Math.min(5, claims.length - selected.size) }, (_, index) =>
+              <span className="redaction" key={index} />)}
+          </div>}
+        </>}
+        <div aria-live="polite">
+          {busy && <p>Building presentation…</p>}
+          {error && <div className="error"><p>{error}</p><p>Check the original claims and credential ID, then try again.</p></div>}
+          {output && <p>Your presentation is ready to copy or download.</p>}
+        </div>
+        {!output && draft && <><label htmlFor="draft">Draft presentation JSON</label>
+          <textarea id="draft" readOnly value={draft} rows={10} /></>}
+        {output && <>
+          <label htmlFor="output">Generated presentation JSON</label>
+          <textarea id="output" spellCheck={false} readOnly value={output} rows={10} />
+          <div className="actions"><CopyButton key={output} value={output}>Copy presentation</CopyButton>
+          <a className="button-link" download="identra-presentation.json"
+            href={'data:application/json;charset=utf-8,' + encodeURIComponent(output)}>
+            Download presentation
+          </a></div>
+        </>}
+      </section>
     </div>
-    {output && <>
-      <label htmlFor="output">Generated presentation JSON</label>
-      <textarea id="output" spellCheck={false} readOnly value={output} rows={10} />
-      <a className="button-link" download="identra-presentation.json"
-        href={'data:application/json;charset=utf-8,' + encodeURIComponent(output)}>
-        Download presentation
-      </a>
-    </>}
   </>
 }
 
 function How() {
   return <>
     <div className="intro"><h1>How it works</h1></div>
-    <ol className="diagram" aria-label="Credential and presentation flow">
-      <li><strong>Issuer</strong><span>Registers a fingerprint of the complete set of claims on Stellar Testnet.</span></li>
-      <li><strong>Holder</strong><span>Chooses which claims to share and creates a presentation.</span></li>
-      <li><strong>Verifier</strong><span>Checks the shared claims against the registered fingerprint and reads the credential status.</span></li>
-    </ol>
+    <svg className="flow" viewBox="0 0 360 245" role="img" aria-labelledby="flow-title flow-description">
+      <title id="flow-title">How a credential gets checked</title>
+      <desc id="flow-description">The issuer gives the holder a credential and registers its root on Stellar. The holder shares selected claims with the verifier. The verifier reads the root and status from Stellar.</desc>
+      <defs><marker id="flow-tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="m1 1 6 3-6 3" fill="none" stroke="currentColor" />
+      </marker></defs>
+      <g className="flow-nodes">
+        <rect x="12" y="14" width="86" height="42" /><rect x="262" y="14" width="86" height="42" />
+        <rect x="12" y="180" width="86" height="42" /><rect x="262" y="180" width="86" height="42" />
+        <text x="55" y="40">Issuer</text><text x="305" y="40">Holder</text>
+        <text x="55" y="206">Stellar</text><text x="305" y="206">Verifier</text>
+      </g>
+      <g className="flow-links" markerEnd="url(#flow-tip)">
+        <path d="M104 35h151" /><path d="M55 64v108" /><path d="M305 64v108" /><path d="M104 201h151" />
+      </g>
+      <g className="flow-labels">
+        <text x="180" y="25">Credential</text><text x="107" y="122">Registers root</text>
+        <text x="245" y="122">Shared claims</text><text x="180" y="190">Root and status</text>
+      </g>
+    </svg>
     <p>A Merkle proof lets the verifier check that a shared claim belongs to the credential without seeing the other claims. A presentation is accepted when it shares at least one claim, every shared claim matches, and the credential status is Valid.</p>
     <p className="note">{identityLimit} Anyone with a copy can replay it.</p>
   </>
@@ -272,12 +351,14 @@ export function App() {
   return <>
     <a className="skip" href="#content">Skip to content</a>
     <header><div className="shell bar">
-      <a className="brand" href="#verify" onClick={() => setPage('verify')}>Identra <span>Testnet</span></a>
+      <a className="brand" href="#verify" onClick={() => setPage('verify')}><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7">
+        <path d="M3 18h6l4-6h8M3 6h6l4 6M18 9l3 3-3 3" /><circle cx="3" cy="6" r="1.5" /><circle cx="3" cy="18" r="1.5" />
+      </svg>Identra <span>Testnet</span></a>
       <nav aria-label="Main navigation">
         {(Object.keys(labels) as Page[]).map(key => <a key={key} href={'#' + key}
           aria-current={page === key ? 'page' : undefined} onClick={() => setPage(key)}>{labels[key]}</a>)}
       </nav>
     </div></header>
-    <main id="content" tabIndex={-1} className={page === 'verify' ? 'shell' : 'shell reading'}>{page === 'verify' ? <Verify /> : page === 'build' ? <Build /> : <How />}</main>
+    <main id="content" tabIndex={-1} className={page === 'how' ? 'shell reading' : 'shell'}>{page === 'verify' ? <Verify /> : page === 'build' ? <Build /> : <How />}</main>
   </>
 }
