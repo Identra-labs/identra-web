@@ -72,3 +72,10 @@ it('rejects a Boolean discriminant outside the XDR range', () => {
   bytes.writeUInt32BE(2, offset + 4)
   expect(() => decodeCredential(bytes.toString('base64'), 1)).toThrow('Invalid revocation flag')
 })
+
+it('rejects nonzero XDR padding like the Stellar SDK', () => {
+  const malformed = Buffer.from(recorded.status, 'base64')
+  malformed[malformed.length - 1] = 1
+  expect(() => xdr.ScVal.fromXDR(malformed)).toThrow(/padding/)
+  expect(() => decodeStatus(malformed.toString('base64'))).toThrow(/padding/)
+})

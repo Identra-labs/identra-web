@@ -70,7 +70,8 @@ class Reader {
     const size = this.word()
     if (size > limit) throw new Error('Unexpected contract result length.')
     const bytes = this.take(size)
-    this.take((4 - size % 4) % 4)
+    const padding = this.take((4 - size % 4) % 4)
+    if (padding.some(byte => byte !== 0)) throw new Error('Invalid XDR padding.')
     return bytes
   }
   symbol() {
