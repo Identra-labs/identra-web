@@ -17,3 +17,13 @@ The builder holds claims in memory and has no network operations. The verifier c
 The content policy adds only `font-src 'self'` for the self-hosted Manrope Latin subset. The original font and OFL license are from the pinned upstream revision. [Font source](https://github.com/google/fonts/tree/b31870aff700ab7a1d74fa0c6887d95beb9e0037/ofl/manrope)
 
 The evidence display recomputes a root for explanation only. Acceptance still comes from the existing verifier. A mismatch can be located at the root comparison, where a registered reference exists. The intermediate proof steps have no independently registered reference.
+
+## Decoder and coverage
+
+The browser encodes a narrow unsigned transaction and decodes only the XDR status and credential fields it needs. The official Stellar SDK is pinned as a development dependency. Tests decode both recorded Testnet responses with the SDK and compare the fields with the browser decoder. They also compare an unsigned envelope and reject malformed padding. This cross-check does not add signing code to the browser bundle. [Stellar SDK](https://github.com/stellar/js-stellar-sdk) · [XDR standard](https://www.rfc-editor.org/rfc/rfc4506)
+
+React renders the pages. Web Crypto provides SHA-256. Coverage is measured per file for the four verification modules. Automated accessibility checks cover the three pages and the verification states. [React](https://react.dev/) · [Web Crypto](https://developer.mozilla.org/en-US/docs/Web/API/Web_Crypto_API) · [Coverage](https://vitest.dev/guide/coverage.html) · [Accessibility rules](https://github.com/dequelabs/axe-core)
+
+## Content security policy
+
+Same-origin scripts, styles and fonts support the static app. The single allowed connection is the Stellar Testnet RPC. The policy blocks other resource types by default and disallows base URLs, form submissions and objects. [Content Security Policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP)

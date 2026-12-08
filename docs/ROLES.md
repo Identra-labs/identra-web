@@ -1,7 +1,10 @@
 # Roles
 
-- The issuer knows the complete claims and salts at issuance. It registers their Merkle root, the subject address and the expiry on Stellar Testnet.
-- The holder has the complete claims and salts. They can choose which claims, salts and proofs to share. The presenter may be anyone who obtains the resulting presentation.
-- The verifier sees the disclosed claims and salts, their proofs, and the public credential record, including the issuer and subject addresses. The verifier looks up the root and status independently.
+| Role | What they know | What they can do |
+| --- | --- | --- |
+| Issuer | The complete claims and salts at issuance, the subject address, and the expiry | Issue the credential, register its Merkle root, and revoke it through the credential registry |
+| Holder | The original claims, salts, and credential ID | Select claims and create a presentation that includes the selected values, salts and proofs |
+| Verifier | The presentation and the public credential record returned by the RPC provider | Check the disclosed claims locally against the reported root and status, then apply their own issuer and identity policies |
+| RPC provider | The credential ID, request metadata, and the chain data it serves | Simulate the registry reads and report status, record, and ledger. It can serve stale or incorrect data |
 
-A successful presentation proves the revealed claims belong to a credential with an on-chain root. It does not prove the presenter is the subject. There is no holder binding, challenge or audience restriction, so the presentation can be replayed.
+Given an accurate RPC response, an accepted presentation shows that at least one claim was disclosed, all disclosed claims match the credential's registered commitment, and the reported status is Valid. It does not prove that the claims are factually true, that the issuer is trustworthy, or that the presenter controls the subject address. Anyone with a copy can present it again.
