@@ -14,7 +14,7 @@ it('shows the empty state and explains invalid JSON', async () => {
   render(<App />)
   screen.getByText(/Paste or upload/)
   fireEvent.change(screen.getByLabelText('Presentation JSON'), { target: { value: '{' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Verify presentation' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Check credential' }))
   expect(await screen.findByText('Enter valid JSON.')).toBeTruthy()
 })
 
