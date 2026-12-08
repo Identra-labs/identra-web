@@ -84,3 +84,55 @@ I removed the original idea of three matching result tiles. They made each fact 
 I reviewed all three pages at 360, 768 and 1280 pixels, plus Verify in dark mode. The input took up too much of the first mobile screen, so I shortened its default height while keeping vertical resize. On desktop, the replay warning sat below both columns, far from the verdict. I moved it into the results. I removed the decorative bottom rule from the verdict and kept the rule that separates it from the two facts.
 
 The captured verdict uses the recorded public testnet demo response. The builder uses the published demo claims.
+
+## Round 2
+
+Use five colors. Paper `#f4f1e8` and Harbor `#17304a` trade canvas and ink roles between light and dark. Kelp `#17634e` means Accepted, Cinnabar `#a33142` means Rejected, and Bronze `#72501c` means Unknown or Awaiting. Against Paper their text contrast ratios are 6.34, 6.05 and 6.46 to 1. In dark mode, mix each state color with 72% Paper in sRGB. Against Harbor the resulting ratios are 7.75, 7.63 and 7.83 to 1. Harbor and Paper are 11.93 to 1. Text and icons carry the state together.
+
+Use Manrope Variable (OFL 1.1) for the wordmark, headings, controls and prose. Keep system monospace for JSON and cryptographic values. Ship one self-hosted Latin subset under 150 KB, with the original license. Use 13px for technical labels, 16px for body, 20px for sections, 32–48px for page titles and 28–44px for the verdict. Use a 4px spacing unit and align section headings and controls on their column edges.
+
+### Verify
+
+```text
+360                        1280
+[mark] Identra [Testnet]    [mark] Identra [Testnet]           Verify Build How
+Verify   Build   How      Check a credential
+Check a credential        -----------------------------------------------
+[Paste JSON          ]    Paste or choose a file    | Accepted [check]
+[Choose JSON file    ]    [JSON                   ]  | Claims match    2 of 2
+[Check credential    ]    [Check credential       ]  | Status           Valid
+[Try the demo        ]    [Try the demo           ]  | Identity limitation
+[Awaiting / Verdict  ]                               | Claim → Steps → Roots
+[Claim / Steps / Roots]                              |       match / break
+```
+
+### Build
+
+```text
+360                        1280
+Build a presentation      Build a presentation
+[Original claims     ]    Original claims            | Presentation preview
+[Read claims         ]    [JSON                    ]  | Revealed claims
+[Choose claims       ]    [Choose claims           ]  | Private [redacted]
+[Create presentation ]    [Create presentation     ]  | [JSON output         ]
+[Preview / redactions]                               | [Copy] [Download]
+[Copy] [Download]
+```
+
+### How it works
+
+```text
+360                        1280
+How it works              How it works
+Issuer                    Issuer -- Credential --> Holder
+ | Credential               |                         |
+Holder                    Fingerprint              Presentation
+ | Presentation             |                         |
+Verifier                  Stellar <-- Record ------ Verifier
+ | Check record
+Stellar
+```
+
+The memorable element is one evidence chain per revealed claim. Show the supplied sibling hashes in order, the recomputed root and the root read from Stellar. A failed proof identifies the first comparison that can establish a mismatch. Individual siblings carry no independent expected hash, so the display cannot identify which earlier input was altered. Any diagnostic calculation must stay outside the acceptance decision.
+
+I replaced the initial idea of equal summary cards with a single verdict and ordered evidence rails. Cards made private inputs, network facts and acceptance look equivalent. I also removed the proposed number labels from the three pages. The diagram uses labeled connections because the route of the fingerprint, presentation and record matters more than the order of the headings. Animate only the verdict appearing, and honor reduced motion.
