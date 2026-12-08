@@ -4,7 +4,7 @@ import { buildPresentation } from './merkle'
 import { maxInput, parseClaims, parsePresentation, validId, type Claim } from './schema'
 import { verifyPresentation } from './verify'
 
-const disclaimer = 'A presentation proves the revealed claims belong to a credential with an on-chain root. It does not prove the presenter is the subject. Anyone with a copy can replay it.'
+const identityLimit = 'This check does not prove the presenter is the person the credential describes.'
 const labels = { verify: 'Verify', build: 'Build presentation', how: 'How it works' }
 type Page = keyof typeof labels
 
@@ -25,6 +25,12 @@ const expiryFormatter = new Intl.DateTimeFormat(undefined, {
 function expiryLabel(seconds: bigint) {
   const date = new Date(Number(seconds) * 1000)
   return Number.isNaN(date.valueOf()) ? seconds.toString() + ' Unix seconds' : expiryFormatter.format(date) + ' UTC'
+}
+
+function claimMatchLabel(claims: { valid: boolean | null }[]) {
+  if (claims.length === 0) return 'No claims shared'
+  if (claims.some(claim => claim.valid === null)) return 'Could not check'
+  return `${claims.filter(claim => claim.valid).length} of ${claims.length}`
 }
 
 function Verify() {
@@ -56,7 +62,7 @@ function Verify() {
   return <>
     <div className="intro">
       <h1>Verify a presentation</h1>
-      <p>Check disclosed claims against the credential registry on Stellar Testnet.</p>
+      <p>Check whether the claims match the credential and whether it is still valid on Stellar Testnet.</p>
     </div>
     <div className="verify-grid">
       <form onSubmit={event => { event.preventDefault(); void verify(input) }} aria-busy={busy}>
@@ -93,21 +99,27 @@ function Verify() {
         </div>
       </form>
       <section className="panel" aria-label="Verification results" aria-live="polite" aria-atomic="true">
-        {busy && <p>Working…</p>}
-        {error && <p className="error">{error}</p>}
-        {!error && !busy && !result && <p>Paste or upload a presentation, or load the testnet demo.</p>}
+        <h2 className="results-heading">Verification results</h2>
+        {busy && <p>Checking the presentation…</p>}
+        {error && <div className="error"><p>{error}</p><p>Check the JSON or choose another presentation file.</p></div>}
+        {!error && !busy && !result && <p>Paste or upload a presentation to check it. Load the demo to try an example.</p>}
         {result && <>
-          <h2 className={result.accepted ? 'verdict accepted' : 'verdict declined'}>{result.accepted ? 'Accepted' : 'Not accepted'}</h2>
-          <p>Credential status <strong>{result.status}</strong></p>
+          <dl className="result-facts">
+            <div>
+              <dt>Claims match</dt>
+              <dd>{claimMatchLabel(result.claims)}</dd>
+            </div>
+            <div><dt>Credential status</dt><dd>{result.status}</dd></div>
+          </dl>
+          <div className="decision">
+            <p>Overall verdict</p>
+            <h3 className="verdict">{result.accepted ? 'Accepted' : 'Not accepted'}</h3>
+            <p>{identityLimit}</p>
+          </div>
           {result.detail && <p className="error">{result.detail}</p>}
-          {result.credential && <dl>
-            <dt>On-chain root</dt><dd>{result.credential.root}</dd>
-            <dt>Issuer</dt><dd>{result.credential.issuer}</dd>
-            <dt>Subject</dt><dd>{result.credential.subject}</dd>
-            <dt>Expiry</dt><dd>{expiryLabel(result.credential.expiry)}</dd>
-          </dl>}
-          <h3>Claim proofs</h3>
-          {result.claims.length === 0 && <p>No claims were revealed.</p>}
+          <p className="note">Anyone with a copy can replay it. Check the presenter’s identity separately.</p>
+          <h3>Claims shown</h3>
+          {result.claims.length === 0 && <p>No claims were shared in this presentation.</p>}
           <ul className="proof-list">{result.claims.map(claim => <li key={claim.key}>
             <strong>{claim.key}</strong>
             <span>{claim.value}</span>
@@ -115,10 +127,18 @@ function Verify() {
               {claim.valid === null ? 'Proof unavailable' : claim.valid ? 'Valid proof' : 'Invalid proof'}
             </span>
           </li>)}</ul>
+          {result.credential && <>
+            <h3>Credential record</h3>
+            <dl className="record">
+              <dt>Registered fingerprint</dt><dd>{result.credential.root}</dd>
+              <dt>Issuer</dt><dd>{result.credential.issuer}</dd>
+              <dt>Subject</dt><dd>{result.credential.subject}</dd>
+              <dt>Expiry</dt><dd>{expiryLabel(result.credential.expiry)}</dd>
+            </dl>
+          </>}
         </>}
       </section>
     </div>
-    <p className="note">{disclaimer}</p>
   </>
 }
 
@@ -164,12 +184,12 @@ function Build() {
 
   return <>
     <div className="intro">
-      <h1>Build a presentation</h1>
-      <p>Include all original claims to recover the credential root. Choose which claims to reveal. Nothing leaves your browser, and the app stores nothing.</p>
+      <h1>Share selected claims</h1>
+      <p>Paste the original claims, then choose what to share. Nothing leaves your browser while you build a presentation, and the app stores nothing.</p>
     </div>
     <form onSubmit={readClaims}>
       <label htmlFor="claims">Claims JSON</label>
-      <p id="claim-format" className="help">Enter an array of objects with key, value and salt fields. Use strings and 64-character lowercase hex salts.</p>
+      <p id="claim-format" className="help">Use the original JSON array with each claim’s key, value and salt. Keep the salt exactly as issued.</p>
       <textarea ref={inputRef} id="claims" spellCheck={false} autoComplete="off" aria-describedby="claim-format" rows={9} maxLength={maxInput} value={input} disabled={busy}
         onChange={event => {
           setInput(event.target.value)
@@ -205,7 +225,7 @@ function Build() {
             setSelected(next)
             setOutput('')
           }} />
-          <span>{key} · {value}</span>
+          <span><strong>{key}</strong><span>{value}</span></span>
         </label>)}
       </fieldset>
       <button disabled={busy || !selected.size}>Generate presentation</button>
@@ -213,8 +233,8 @@ function Build() {
     </form>}
     <div aria-live="polite">
       {busy && <p>Building presentation…</p>}
-      {error && <p className="error">{error}</p>}
-      {output && <p>Presentation ready. Select the JSON to copy it.</p>}
+      {error && <div className="error"><p>{error}</p><p>Check the original claims and credential ID, then try again.</p></div>}
+      {output && <p>Your presentation is ready to copy or download.</p>}
     </div>
     {output && <>
       <label htmlFor="output">Generated presentation JSON</label>
@@ -231,12 +251,12 @@ function How() {
   return <>
     <div className="intro"><h1>How it works</h1></div>
     <ol className="diagram" aria-label="Credential and presentation flow">
-      <li><strong>Issuer</strong><span>Commits the claim tree root to the credential registry.</span></li>
-      <li><strong>Holder</strong><span>Shares selected claims, their salts and their Merkle paths.</span></li>
-      <li><strong>Verifier</strong><span>Rebuilds each path and checks the root and status on Stellar Testnet.</span></li>
+      <li><strong>Issuer</strong><span>Registers a fingerprint of the complete set of claims on Stellar Testnet.</span></li>
+      <li><strong>Holder</strong><span>Chooses which claims to share and creates a presentation.</span></li>
+      <li><strong>Verifier</strong><span>Checks the shared claims against the registered fingerprint and reads the credential status.</span></li>
     </ol>
-    <p>Each Merkle path shows how to hash a disclosed claim up to the same root. The verifier accepts only when at least one claim is disclosed, every proof matches, and the credential status is Valid.</p>
-    <p className="note">{disclaimer}</p>
+    <p>A Merkle proof lets the verifier check that a shared claim belongs to the credential without seeing the other claims. A presentation is accepted when it shares at least one claim, every shared claim matches, and the credential status is Valid.</p>
+    <p className="note">{identityLimit} Anyone with a copy can replay it.</p>
   </>
 }
 
@@ -258,6 +278,6 @@ export function App() {
           aria-current={page === key ? 'page' : undefined} onClick={() => setPage(key)}>{labels[key]}</a>)}
       </nav>
     </div></header>
-    <main id="content" tabIndex={-1} className="shell">{page === 'verify' ? <Verify /> : page === 'build' ? <Build /> : <How />}</main>
+    <main id="content" tabIndex={-1} className={page === 'verify' ? 'shell' : 'shell reading'}>{page === 'verify' ? <Verify /> : page === 'build' ? <Build /> : <How />}</main>
   </>
 }
